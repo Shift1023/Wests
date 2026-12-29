@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>West game</title>
+<meta name="claude:search" content="Brauzerdə oynanan açıq dünyalı 3D avtomobil oyunu. Şəhərdə, sahildə və dağ yolunda sərbəst sürürsən, drift edirsən, tullanırsan, maşınlar toqquşanda əzilir. Azərbaycan və ingilis dili var. Open world 3D city driving game with crash damage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,600;0,800;1,800&display=swap">
+<style>
+/* tək tünd tema: oyun ekranı; mərkəzdə 3D səhnə, üstündə panellər */
+:root {
+  color-scheme: dark;
+  --night: #080c18;
+  --glass: rgba(10, 15, 30, 0.72);
+  --line: rgba(255, 255, 255, 0.14);
+  --text: #f4f6fb;
+  --muted: #a8b2c8;
+  --sunset: #ff8a3d;
+  --nitro: #3de0ff;
+  --good: #52e08a;
+  --bad: #ff4d5e;
+  --font: 'Exo 2', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--night); color: var(--text); font-family: var(--font); }
+body { user-select: none; -webkit-user-select: none; touch-action: none; -webkit-touch-callout: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid var(--nitro); outline-offset: 2px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<canvas id="view" aria-label="3D yarış səhnəsi"></canvas>
+
+<style>
+.panel {
+  position: fixed; left: max(16px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+  width: min(410px, calc(100% - 32px)); max-height: calc(100% - 20px); overflow-y: auto; touch-action: pan-y;
+  background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.panel > * { flex: none; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+h1 { font-size: 36px; line-height: 0.98; font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: -0.01em; }
+h1 span { display: block; color: var(--sunset); }
+h2 { font-size: 28px; font-weight: 800; font-style: italic; text-transform: uppercase; }
+.lead { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.opt { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.seg button {
+  flex: 1 1 auto; background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 9px;
+  padding: 6px 8px; font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--night); border-color: var(--text); }
+#cars { display: grid; grid-template-columns: repeat(3, 1fr); }
+#cars button { padding: 7px 4px; font-size: 12px; }
+.modes button { padding: 10px 8px; font-size: 15px; font-weight: 800; font-style: italic; text-transform: uppercase; }
+.modes button[aria-pressed="true"] { background: var(--sunset); border-color: var(--sunset); color: #1c0c02; }
+.lang { flex: none; }
+.lang button { min-width: 42px; }
+.specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 11px; color: var(--muted); }
+.meter { height: 5px; background: rgba(255,255,255,0.12); border-radius: 3px; margin-top: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--sunset); }
+.swatch { width: 27px; height: 27px; border-radius: 50%; border: 2px solid var(--line); }
+.swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 3px var(--sunset); }
+#colors { display: flex; gap: 9px; flex-wrap: wrap; padding: 3px; }
+.go {
+  background: var(--sunset); color: #1c0c02; border: 0; border-radius: 12px; padding: 12px;
+  font-size: 20px; font-weight: 800; font-style: italic; text-transform: uppercase;
+}
+.go:hover { filter: brightness(1.1); }
+#menu .go { position: sticky; bottom: 0; z-index: 1; }
+.ghost { background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 11px; font-weight: 600; }
+.keys { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.record { font-size: 13px; color: var(--muted); }
+.record b { color: var(--sunset); font-variant-numeric: tabular-nums; }
+.big { font-size: 52px; font-weight: 800; line-height: 1; color: var(--sunset); font-variant-numeric: tabular-nums; }
+.stats { display: grid; gap: 6px; font-size: 14px; }
+.stats div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+.stats span { color: var(--muted); }
+.touch .keys { display: none; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 12px; background: radial-gradient(circle at 50% 65%, #3a1f1a, var(--night) 65%); }
+@media (max-aspect-ratio: 23/20) {
+  .panel { left: 8px; right: 8px; width: auto; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); transform: none; max-height: 68%; padding: 14px; gap: 9px; }
+  h1 { font-size: 26px; }
+  h1 span { display: inline; }
+  .lead { display: none; }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 23/20) {
+  .panel { padding: 12px 14px; gap: 7px; width: min(370px, 58%); }
+  h1 { font-size: 24px; }
+  h1 span { display: inline; }
+  .lead, .keys { display: none; }
+  .seg button { padding: 4px 6px; }
+  .go { padding: 8px; font-size: 17px; }
+}
+</style>
+
+<div id="loading">
+  <h1>Xəzər <span>Sürəti</span></h1>
+  <p class="lead" data-i18n="loading">Şəhər qurulur…</p>
+</div>
+
+<section class="panel" id="menu" hidden>
+  <div class="head">
+    <h1>Xəzər <span>Sürəti</span></h1>
+    <div class="seg lang">
+      <button type="button" id="lang-az" data-set="lang:az" lang="az">AZ</button>
+      <button type="button" id="lang-en" data-set="lang:en" lang="en">EN</button>
+    </div>
+  </div>
+  <div class="seg modes">
+    <button type="button" id="game-open" data-set="game:open" data-i18n="modeOpen"></button>
+    <button type="button" id="game-race" data-set="game:race" data-i18n="modeRace"></button>
+  </div>
+  <p class="lead" id="lead"></p>
+  <div class="seg" id="cars"></div>
+  <div class="specs">
+    <div><span data-i18n="speed"></span><div class="meter"><i id="st-speed"></i></div></div>
+    <div><span data-i18n="strength"></span><div class="meter"><i id="st-strength"></i></div></div>
+    <div><span data-i18n="handling"></span><div class="meter"><i id="st-handling"></i></div></div>
+  </div>
+  <div class="opt"><span data-i18n="color"></span><div id="colors"></div></div>
+  <div class="opt"><span data-i18n="time"></span>
+    <div class="seg">
+      <button type="button" id="time-sunset" data-set="time:sunset" data-i18n="sunset"></button>
+      <button type="button" id="time-day" data-set="time:day" data-i18n="day"></button>
+      <button type="button" id="time-night" data-set="time:night" data-i18n="night"></button>
+      <button type="button" id="time-cycle" data-set="time:cycle" data-i18n="cycle"></button>
+    </div>
+  </div>
+  <div class="opt"><span data-i18n="weather"></span>
+    <div class="seg">
+      <button type="button" id="weather-clear" data-set="weather:clear" data-i18n="clear"></button>
+      <button type="button" id="weather-rain" data-set="weather:rain" data-i18n="rain"></button>
+    </div>
+  </div>
+  <div class="opt"><span data-i18n="traffic"></span>
+    <div class="seg">
+      <button type="button" id="traffic-0" data-set="traffic:0" data-i18n="low"></button>
+      <button type="button" id="traffic-1" data-set="traffic:1" data-i18n="mid"></button>
+      <button type="button" id="traffic-2" data-set="traffic:2" data-i18n="high"></button>
+    </div>
+  </div>
+  <button type="button" class="go" id="start" data-i18n="start"></button>
+  <p class="keys" data-i18n="keys"></p>
+  <p class="record"><span data-i18n="record"></span>: <b id="best">0</b></p>
+</section>
+
+<section class="panel" id="pause" hidden>
+  <h2 data-i18n="paused"></h2>
+  <button type="button" class="go" id="resume" data-i18n="resume"></button>
+  <button type="button" class="ghost" id="restart" data-i18n="restart"></button>
+  <button type="button" class="ghost" id="to-menu" data-i18n="menu"></button>
+  <p class="keys" data-i18n="keys"></p>
+</section>
+
+<section class="panel" id="over" hidden>
+  <h2 data-i18n="wrecked"></h2>
+  <div class="big" id="over-score">0</div>
+  <p class="record" id="over-record"></p>
+  <div class="stats">
+    <div><span data-i18n="distance"></span><b id="over-dist"></b></div>
+    <div><span data-i18n="topSpeed"></span><b id="over-top"></b></div>
+    <div><span data-i18n="targets"></span><b id="over-targets"></b></div>
+    <div><span data-i18n="crashes"></span><b id="over-crashes"></b></div>
+  </div>
+  <button type="button" class="go" id="again" data-i18n="repairGo"></button>
+  <button type="button" class="ghost" id="to-menu2" data-i18n="menu"></button>
+</section>
+
+<style>
+[hidden] { display: none !important; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud button { pointer-events: auto; }
+.top-left { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+#score { font-size: 34px; font-weight: 800; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; }
+#dist { font-size: 13px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.bars { margin-top: 8px; display: grid; gap: 5px; width: min(200px, 40vw); font-size: 11px; font-weight: 600; }
+.bar { height: 9px; background: rgba(8,12,24,0.6); border-radius: 6px; overflow: hidden; margin-top: 2px; }
+.bar i { display: block; height: 100%; width: 100%; background: var(--good); }
+.bar i.low { background: var(--bad); }
+#nitro-bar { background: var(--nitro); }
+#targetinfo { margin-top: 8px; font-size: 14px; font-weight: 800; color: var(--sunset); font-variant-numeric: tabular-nums; }
+.tools { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 5px; }
+.tools button { min-width: 37px; height: 37px; padding: 0 8px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); font-size: 13px; font-weight: 800; }
+.tools button[aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
+#minimap { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: 180px; height: 180px; }
+#dial { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: 176px; height: 176px; }
+#popup { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 25px; font-weight: 800; font-style: italic; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+#popup.show { opacity: 1; transform: none; }
+#popup.orange { color: var(--sunset); }
+#popup.cyan { color: var(--nitro); }
+#popup.green { color: var(--good); }
+#driftinfo { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: 18px; font-weight: 800; font-style: italic; color: #ffd36b; text-shadow: 0 1px 6px #000; font-variant-numeric: tabular-nums; }
+.touchpad { display: none; }
+.touch .touchpad { display: grid; grid-template-columns: auto auto; position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); gap: 10px; }
+.touchpad.left { left: max(12px, env(safe-area-inset-left)); }
+.touchpad.right { right: max(12px, env(safe-area-inset-right)); }
+.touchpad button { width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35); background: rgba(10,15,30,0.45); font-size: 24px; font-weight: 800; touch-action: none; }
+.touchpad button.held { background: rgba(255,255,255,0.35); }
+#t-nitro { border-color: var(--nitro); color: var(--nitro); font-size: 14px; }
+#t-brake { font-size: 13px; }
+#t-drift { font-size: 13px; grid-column: 2; }
+.touch #minimap { left: auto; bottom: auto; right: max(10px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 46px); width: 118px; height: 118px; }
+.touch #dial { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); width: 108px; height: 108px; }
+@media (max-width: 430px) {
+  .touchpad button { width: 64px; height: 64px; }
+  .touch .touchpad { gap: 8px; }
+  #score { font-size: 26px; }
+  .tools button { min-width: 31px; height: 33px; padding: 0 5px; font-size: 11px; }
+  .tools { gap: 3px; }
+}
+@media (max-height: 560px) {
+  .touch #dial { bottom: max(10px, env(safe-area-inset-bottom)); }
+  #minimap { width: 140px; height: 140px; }
+  .touch .touchpad.right { grid-template-columns: auto auto auto; }
+  .touch #t-drift { grid-column: auto; }
+}
+</style>
+
+<div id="hud" hidden>
+  <div class="top-left">
+    <div id="score">0</div>
+    <div id="dist">0.00 km</div>
+    <div class="bars">
+      <div><span data-i18n="condition"></span><div class="bar"><i id="hp-bar"></i></div></div>
+      <div><span data-i18n="nitro"></span><div class="bar"><i id="nitro-bar"></i></div></div>
+    </div>
+    <div id="targetinfo"></div>
+  </div>
+  <div class="tools">
+    <button type="button" id="b-pause" data-i18n-aria="aPause">II</button>
+    <button type="button" id="b-cam" data-i18n-aria="aCam" data-i18n="camBtn"></button>
+    <button type="button" id="b-road" aria-label="R">R</button>
+    <button type="button" id="b-sound" data-i18n-aria="aSound" data-i18n="soundBtn"></button>
+    <button type="button" id="b-music" data-i18n-aria="aMusic">♫</button>
+    <button type="button" id="b-full" data-i18n-aria="aFull">⛶</button>
+  </div>
+  <div id="popup" role="status"></div>
+  <div id="driftinfo"></div>
+  <canvas id="minimap" aria-label="Map"></canvas>
+  <canvas id="dial" aria-label="km/h"></canvas>
+  <div class="touchpad left">
+    <button type="button" id="t-left" data-i18n-aria="aLeft">◀</button>
+    <button type="button" id="t-right" data-i18n-aria="aRight">▶</button>
+  </div>
+  <div class="touchpad right">
+    <button type="button" id="t-drift" data-i18n="drift"></button>
+    <button type="button" id="t-brake" data-i18n="brake"></button>
+    <button type="button" id="t-nitro" data-i18n="nitroBtn"></button>
+  </div>
+</div>
+
+<section class="panel" id="fail" hidden>
+  <h2 data-i18n="failTitle">Oyun açılmadı</h2>
+  <p class="lead" data-i18n="failText">Bu cihazda 3D qrafika (WebGL2) işləmir.</p>
+  <p class="keys" id="fail-detail"></p>
+</section>
+
+<script src="js/math.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/models.js"></script>
+<script src="js/map.js"></script>
+<script src="js/city.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/race.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
